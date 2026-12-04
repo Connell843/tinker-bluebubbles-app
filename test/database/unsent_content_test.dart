@@ -1,4 +1,5 @@
 import 'package:bluebubbles/database/models.dart';
+import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A run marking [length] characters from [start] as part [part] of the message, as the server sends it.
@@ -161,19 +162,129 @@ void main() {
       expect(_unsent(parts: [1], text: 'what is left').unsentTextForPart(1, fullyUnsent: false), isNull);
     });
 
-    test('names the attachments of a message that was only attachments', () {
+    test("an attachment-only message has no text; its attachments come from unsentAttachmentsForPart", () {
       final message = _unsent(
         metadata: {
           Message.unsentContentKey: {
             'text': null,
             'attachments': [
-              {'transferName': 'IMG_0001.HEIC'},
+              {'guid': 'at_1', 'transferName': 'IMG_0001.HEIC', 'mimeType': 'image/heic', 'saved': true},
             ],
             'fromServer': true,
           },
         },
       );
-      expect(message.unsentTextForPart(0, fullyUnsent: true), 'Attachment: IMG_0001.HEIC');
+      expect(message.unsentTextForPart(0, fullyUnsent: true), isNull);
+      final attachments = message.unsentAttachmentsForPart(0, fullyUnsent: true);
+      expect(attachments.single.guid, 'at_1');
+      expect(attachments.single.saved, isTrue);
+      expect(attachments.single.isImage, isTrue);
+    });
+  });
+
+  group('unsent attachments', () {
+    Map<String, dynamic> attachmentRun(int start, int part, String guid) => {
+      'range': [start, 1],
+      'attributes': {'__kIMMessagePartAttributeName': part, '__kIMFileTransferGUIDAttributeName': guid},
+    };
+
+    test("reads the server's entries, and plain names from copies kept before", () {
+      final kept = UnsentContent.fromMap({
+        'attachments': [
+          {'guid': 'a', 'transferName': 'one.jpg', 'mimeType': 'image/jpeg', 'totalBytes': 10, 'saved': true},
+          'two.pdf',
+        ],
+      })!;
+      expect(kept.attachments.first.saved, isTrue);
+      expect(kept.attachments.first.totalBytes, 10);
+      expect(kept.attachments.last.name, 'two.pdf');
+      expect(kept.attachments.last.guid, isNull);
+      expect(kept.attachmentNames, ['one.jpg', 'two.pdf']);
+    });
+
+    test('survive a round trip through metadata', () {
+      final original = UnsentContent(
+        attachments: [UnsentAttachment(guid: 'a', name: 'x.png', saved: true)],
+      );
+      final back = UnsentContent.fromMap(original.toMap())!;
+      expect(back.attachments.single.guid, 'a');
+      expect(back.attachments.single.saved, isTrue);
+    });
+
+    test('are split by part using the attachment runs', () {
+      final kept = UnsentContent.fromMap({
+        'text': '\uFFFC\uFFFC',
+        'attributedBody': [
+          {
+            'string': '\uFFFC\uFFFC',
+            'runs': [attachmentRun(0, 0, 'a'), attachmentRun(1, 1, 'b')],
+          },
+        ],
+        'attachments': [
+          {'guid': 'a', 'transferName': 'a.jpg'},
+          {'guid': 'b', 'transferName': 'b.jpg'},
+        ],
+      })!;
+      expect(kept.attachmentsForPart(0).map((e) => e.guid), ['a']);
+      expect(kept.attachmentsForPart(1).map((e) => e.guid), ['b']);
+      expect(kept.attachmentsForPart(2), isEmpty);
+    });
+
+    test('without attachment runs, a whole unsent message shows them all once, on its first unsent part', () {
+      final message = _unsent(
+        parts: [0, 1],
+        metadata: {
+          Message.unsentContentKey: {
+            'text': 'hi',
+            'attributedBody': [
+              {
+                'string': 'hi',
+                'runs': [_run(0, 2, 0)],
+              },
+            ],
+            'attachments': [
+              {'guid': 'a', 'transferName': 'a.jpg'},
+            ],
+          },
+        },
+      );
+      expect(message.unsentAttachmentsForPart(0, fullyUnsent: true).map((e) => e.guid), ['a']);
+      expect(message.unsentAttachmentsForPart(1, fullyUnsent: true), isEmpty);
+    });
+
+    test("this device's own copy keeps each attachment's guid and type", () {
+      final stored = _stored();
+      stored.dbAttachments.add(Attachment(guid: 'at_9', transferName: 'clip.mov', mimeType: 'video/quicktime'));
+      final kept = UnsentContent.fromMap(Message.keptUnsentContent(stored, _unsent()))!;
+      expect(kept.attachments.single.guid, 'at_9');
+      expect(kept.attachments.single.mimeType, 'video/quicktime');
+      expect(kept.attachments.single.saved, isFalse);
+    });
+  });
+
+  group('fallback reactions', () {
+    test('a stored "Reacted" text becomes the emoji tapback the server now serves it as', () {
+      final stored = Message(guid: 'r', text: 'Reacted 🤰 to “hi”', handleId: 0);
+      final served = Message.fromMap({
+        'guid': 'r',
+        'text': 'Reacted 🤰 to “hi”',
+        'associatedMessageGuid': 'p:0/target',
+        'associatedMessageType': '2006',
+        'associatedMessageEmoji': '🤰',
+      });
+      final merged = Message.merge(stored, served);
+      expect(merged.associatedMessageGuid, 'target');
+      expect(merged.associatedMessagePart, 0);
+      expect(merged.associatedMessageType, '2006');
+      expect(merged.associatedMessageEmoji, '🤰');
+      expect(merged.isReaction, isTrue);
+      expect(ReactionTypes.isTapback(merged), isTrue);
+    });
+
+    test('other associated types are left alone', () {
+      final stored = Message(guid: 'm', text: 'hi', handleId: 0);
+      final served = Message.fromMap({'guid': 'm', 'associatedMessageGuid': 'p:0/x', 'associatedMessageType': 'love'});
+      expect(Message.merge(stored, served).associatedMessageGuid, isNull);
     });
   });
 }

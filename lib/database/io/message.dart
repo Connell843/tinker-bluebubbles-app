@@ -112,16 +112,26 @@ class Message {
   UnsentContent? get unsentContent => UnsentContent.fromMap(metadata?[unsentContentKey]);
 
   /// What the given unsent part said: from [unsentContent], or, for a message unsent whole with no copy kept, the
-  /// text this device still has stored (a live update keeps it). An attachment's file isn't kept, only its name.
+  /// text this device still has stored (a live update keeps it). Its attachments are [unsentAttachmentsForPart].
   String? unsentTextForPart(int part, {required bool fullyUnsent}) {
     final kept = unsentContent;
     final keptText = kept?.textForPart(part);
     if (keptText != null && keptText.trim().isNotEmpty) return keptText;
     if (kept == null) return fullyUnsent && !isNullOrEmpty(text) ? text : null;
-    if (fullyUnsent && kept.attachmentNames.isNotEmpty) {
-      return "${kept.attachmentNames.length == 1 ? "Attachment" : "Attachments"}: ${kept.attachmentNames.join(", ")}";
-    }
     return null;
+  }
+
+  /// The attachments the given unsent part had, from [unsentContent]. For a message unsent whole, all of them when
+  /// the copy can't tell which part each was in.
+  List<UnsentAttachment> unsentAttachmentsForPart(int part, {required bool fullyUnsent}) {
+    final kept = unsentContent;
+    if (kept == null) return const [];
+    final forPart = kept.attachmentsForPart(part);
+    if (forPart.isNotEmpty || !fullyUnsent) return forPart;
+    // Whole message gone: show every attachment once, on the first unsent part
+    final firstUnsent = retractedParts.isEmpty ? 0 : retractedParts.reduce((a, b) => a < b ? a : b);
+    final placed = retractedParts.expand((p) => kept.attachmentsForPart(p)).map((a) => a.guid).toSet();
+    return part == firstUnsent ? kept.attachments.where((a) => !placed.contains(a.guid)).toList() : const [];
   }
 
   /// The copy of unsent content to keep when [a] and [b], two copies of the same message, are combined: the
@@ -146,7 +156,10 @@ class Message {
       text: before.text,
       subject: before.subject,
       attributedBody: before.attributedBody,
-      attachmentNames: before.dbAttachments.map((e) => e.transferName).whereType<String>().toList(),
+      attachments: before.dbAttachments
+          .map((e) =>
+              UnsentAttachment(guid: e.guid, name: e.transferName, mimeType: e.mimeType, totalBytes: e.totalBytes))
+          .toList(),
       savedAt: DateTime.now(),
     );
     return content.isEmpty ? null : content.toMap();
@@ -1072,6 +1085,17 @@ class Message {
     existing.country ??= newMessage.country;
 
     existing.associatedMessageEmoji ??= newMessage.associatedMessageEmoji;
+
+    // An emoji tapback that reached the Mac as text ("Reacted 🤰 to “…”") is first stored as a plain message; a server
+    // that places it on its message later serves it as a tapback, which this copy then becomes
+    if (existing.associatedMessageGuid == null &&
+        newMessage.associatedMessageGuid != null &&
+        ReactionTypes.isEmojiTapback(newMessage.associatedMessageType)) {
+      existing.associatedMessageGuid = newMessage.associatedMessageGuid;
+      existing.associatedMessagePart = newMessage.associatedMessagePart;
+      existing.associatedMessageType = newMessage.associatedMessageType;
+      existing.associatedMessageEmoji = newMessage.associatedMessageEmoji;
+    }
 
     if (!existing.wasDeliveredQuietly && newMessage.wasDeliveredQuietly) {
       existing.wasDeliveredQuietly = newMessage.wasDeliveredQuietly;
