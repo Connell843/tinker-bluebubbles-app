@@ -146,6 +146,19 @@ class ChatApi {
     });
   }
 
+  /// The times someone in the chat typed and then sent nothing, newest first: those that stopped after [after]
+  /// (epoch ms), at most [limit]. Needs the beta server's typing tracker; a server without it answers 404.
+  Future<Response> abandonedTyping(String guid, {int after = 0, int limit = 50, CancelToken? cancelToken}) async {
+    return _svc.runApiGuarded(() async {
+      final response = await _svc.dio.get(
+        "${_svc.apiRoot}/chat/${Uri.encodeComponent(guid)}/typing/abandoned",
+        queryParameters: _svc.buildQueryParams({"after": after, "limit": limit}),
+        cancelToken: cancelToken,
+      );
+      return _svc.returnSuccessOrError(response);
+    });
+  }
+
   /// Mark a chat read by its [guid]
   Future<Response> markRead(String guid, {CancelToken? cancelToken}) async {
     return _svc.runApiGuarded(() async {

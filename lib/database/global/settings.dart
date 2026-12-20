@@ -105,6 +105,8 @@ class Settings {
   final RxBool alwaysShowAvatars = false.obs;
   final RxBool notifyOnChatList = false.obs;
   final RxBool notifyReactions = true.obs;
+  /// Notify when someone types in a chat and then sends nothing (the server's typing tracker)
+  final RxBool notifyAbandonedTyping = false.obs;
   final RxBool colorsFromMedia = false.obs;
   final RxString globalTextDetection = "".obs;
   final RxBool filterUnknownSenders = false.obs;
@@ -402,6 +404,7 @@ class Settings {
       'alwaysShowAvatars': alwaysShowAvatars.value,
       'notifyOnChatList': notifyOnChatList.value,
       'notifyReactions': notifyReactions.value,
+      'notifyAbandonedTyping': notifyAbandonedTyping.value,
       'globalTextDetection': globalTextDetection.value,
       'filterUnknownSenders': filterUnknownSenders.value,
       'savedChatFilters': Map<String, String>.from(savedChatFilters.value),
@@ -602,6 +605,8 @@ class Settings {
     SettingsSvc.settings.notifyOnChatList.value =
         map['notifyOnChatList'] ?? SettingsSvc.settings.notifyOnChatList.value;
     SettingsSvc.settings.notifyReactions.value = map['notifyReactions'] ?? SettingsSvc.settings.notifyReactions.value;
+    SettingsSvc.settings.notifyAbandonedTyping.value =
+        map['notifyAbandonedTyping'] ?? SettingsSvc.settings.notifyAbandonedTyping.value;
     SettingsSvc.settings.colorsFromMedia.value = map['colorsFromMedia'] ?? SettingsSvc.settings.colorsFromMedia.value;
     SettingsSvc.settings.globalTextDetection.value =
         map['globalTextDetection'] ?? SettingsSvc.settings.globalTextDetection.value;
@@ -843,6 +848,7 @@ class Settings {
     s.alwaysShowAvatars.value = map['alwaysShowAvatars'] ?? false;
     s.notifyOnChatList.value = map['notifyOnChatList'] ?? false;
     s.notifyReactions.value = map['notifyReactions'] ?? true;
+    s.notifyAbandonedTyping.value = map['notifyAbandonedTyping'] ?? false;
     s.colorsFromMedia.value = map['colorsFromMedia'] ?? false;
     s.globalTextDetection.value = map['globalTextDetection'] ?? "";
     s.filterUnknownSenders.value = map['filterUnknownSenders'] ?? false;

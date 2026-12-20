@@ -43,6 +43,7 @@ class MethodChannelHandlers {
       MethodChannelInboundMethods.ftCallStatusChanged: _handleFtCallStatusChanged,
       MethodChannelInboundMethods.answerFacetime: _handleAnswerFacetime,
       MethodChannelInboundMethods.iMessageAliasesRemoved: _handleAliasesRemoved,
+      MethodChannelInboundMethods.typingAbandoned: _handleTypingAbandoned,
       MethodChannelInboundMethods.socketEvent: _handleSocketEvent,
       MethodChannelInboundMethods.unifiedpushSettings: _handleUnifiedPushSettings,
     };
@@ -408,6 +409,24 @@ class MethodChannelHandlers {
         await NotificationsSvc.createAliasesRemovedNotification((payload.data['aliases'] as List).cast<String>());
       } else {
         Logger.warn('Aliases removed data empty or null');
+      }
+    } catch (e, s) {
+      return Future.error(e, s);
+    }
+
+    return _ok();
+  }
+
+  Future<bool> _handleTypingAbandoned(MethodCall _, Map<String, dynamic>? arguments) async {
+    if (!GetIt.I.isRegistered<NotificationsService>()) {
+      Logger.warn('NotificationsService not registered yet, requesting method channel retry');
+      return _retry();
+    }
+    try {
+      await GetIt.I.isReady<NotificationsService>();
+      await Database.waitForInit();
+      if (!isNullOrEmpty(arguments)) {
+        await AbandonedTypingEvents.handle(ServerPayload.fromJson(arguments!).data);
       }
     } catch (e, s) {
       return Future.error(e, s);

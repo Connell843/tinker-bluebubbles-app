@@ -1,3 +1,4 @@
+import 'package:bluebubbles/app/layouts/conversation_details/pages/typing_history/typing_history_page.dart';
 import 'package:bluebubbles/app/components/m3e/m3e.dart';
 import 'package:bluebubbles/app/layouts/conversation_details/dialogs/chat_sync_dialog.dart';
 import 'package:bluebubbles/app/layouts/conversation_details/pages/chat_stats/chat_stats_page.dart';
@@ -281,6 +282,16 @@ class ExpressiveChatOptions extends StatelessWidget {
               ChatsSvc.setChatArchived(chatState?.chat ?? chat, value);
             },
           ),
+        ),
+      ),
+      _OptionRow(
+        // Typing reaches the server only through the Private API, and group chats report none
+        enabled: !kIsWeb && !chat.isGroup && SettingsSvc.settings.enablePrivateAPI.value,
+        build: (context) => M3EListTile(
+          icon: Icons.history_toggle_off,
+          title: "Typing history",
+          supportingText: "Times they typed and then sent nothing",
+          onTap: () => NavigationSvc.push(context, TypingHistoryPage(chat: chat)),
         ),
       ),
       _OptionRow(

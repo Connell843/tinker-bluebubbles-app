@@ -43,6 +43,7 @@ class NotificationsService {
   static const String NEW_MESSAGE_CHANNEL = "com.bluebubbles.new_messages";
   static const String ERROR_CHANNEL = "com.bluebubbles.errors";
   static const String REMINDER_CHANNEL = "com.bluebubbles.reminders";
+  static const String ABANDONED_TYPING_CHANNEL = "com.bluebubbles.typing_without_sending";
   static const String FACETIME_CHANNEL = "com.bluebubbles.incoming_facetimes";
   static const String FOREGROUND_SERVICE_CHANNEL = "com.bluebubbles.foreground_service";
 
@@ -693,6 +694,36 @@ class NotificationsService {
         }
       });
     }
+  }
+
+  /// "Alex: Typed for 40s but didn't send anything (3:02 PM)", for a record from the server's typing tracker. The
+  /// record's id is the notification's, so the same record arriving by socket and push shows once.
+  Future<void> createAbandonedTypingNotification(Chat chat, AbandonedTyping item) async {
+    final title = chat.getTitle();
+    final body = "${item.summary} (${buildTime(item.stoppedAt)})";
+    final notifId = 710000000 + (item.id % 10000000);
+
+    if (kIsDesktop) {
+      await DesktopNotifications.showText(title: title, body: body, onOpen: () async => await showAndFocusWindow());
+      return;
+    }
+
+    await flnp.show(
+      id: notifId,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          ABANDONED_TYPING_CHANNEL,
+          'Typing without sending',
+          channelDescription: 'When someone types in a chat and then sends nothing',
+          priority: Priority.defaultPriority,
+          importance: Importance.defaultImportance,
+          color: HexColor("4990de"),
+          styleInformation: const BigTextStyleInformation(''),
+        ),
+      ),
+    );
   }
 
   Future<void> createAliasesRemovedNotification(List<String> aliases) async {

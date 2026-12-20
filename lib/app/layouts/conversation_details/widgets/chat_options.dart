@@ -1,3 +1,4 @@
+import 'package:bluebubbles/app/layouts/conversation_details/pages/typing_history/typing_history_page.dart';
 import 'package:bluebubbles/app/layouts/conversation_details/dialogs/chat_sync_dialog.dart';
 import 'package:bluebubbles/app/layouts/conversation_details/pages/chat_stats/chat_stats_page.dart';
 import 'package:bluebubbles/app/layouts/conversation_details/dialogs/sync_time_range_dialog.dart';
@@ -311,6 +312,22 @@ class _ChatOptionsState extends State<ChatOptions> with ThemeHelpers {
           onChanged: (value) {
             ChatsSvc.setChatArchived(chatState?.chat ?? chat, value);
           },
+          backgroundColor: tileColor,
+        ),
+      ),
+      _OptionRow(
+        // Typing reaches the server only through the Private API, and group chats report none
+        enabled: !kIsWeb && !chat.isGroup && SettingsSvc.settings.enablePrivateAPI.value,
+        build: (context) => SettingsTile(
+          title: "Typing History",
+          subtitle: "Times they typed and then sent nothing",
+          leading: const SettingsLeadingIcon(
+            iosIcon: CupertinoIcons.ellipsis_vertical_circle,
+            materialIcon: Icons.keyboard_outlined,
+            containerColor: Colors.blueGrey,
+          ),
+          trailing: const NextButton(),
+          onTap: () => NavigationSvc.push(context, TypingHistoryPage(chat: chat)),
           backgroundColor: tileColor,
         ),
       ),

@@ -179,6 +179,9 @@ class ActionHandler extends GetxService {
         Logger.info("Received FaceTime call status change");
         await handleFaceTimeStatusChange(data);
         return;
+      case "typing-abandoned":
+        await AbandonedTypingEvents.handle(data);
+        return;
       case "imessage-aliases-removed":
         Logger.info("Alias(es) removed ${data["aliases"]}");
         await NotificationsSvc.createAliasesRemovedNotification((data["aliases"] as List).cast<String>());

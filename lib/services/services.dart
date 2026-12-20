@@ -1,3 +1,4 @@
+export 'backend/abandoned_typing_events.dart';
 export 'backend/filesystem/filesystem_service.dart';
 export 'backend/java_dart_interop/background_isolate.dart';
 export 'backend/java_dart_interop/intents_service.dart';

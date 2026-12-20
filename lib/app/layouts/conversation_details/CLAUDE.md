@@ -43,3 +43,9 @@ of the iOS widgets below based on `SettingsSvc.settings.skin.value`. See
 - `sections/links/` — shared URLs list + search helper
 - `sections/documents/` — shared files list + search helper
 - `sections/locations/` — shared location messages list
+
+## Typing History
+`pages/typing_history/typing_history_page.dart`: the times the other person typed and then sent nothing, from the beta
+server's typing tracker, opened from "Typing History" in both option lists (one-to-one chats with the Private API on).
+New records arrive through `EventDispatcherSvc` (`typing-abandoned`). A muted line in the conversation itself, like
+the unsent rows, is planned for later.

@@ -93,6 +93,19 @@ class _NotificationPanelState extends State<NotificationPanel> with SingleTicker
               ),
               const SettingsDivider(padding: EdgeInsets.only(left: 16.0)),
               SettingsSwitch(
+                onChanged: (bool val) async {
+                  SettingsSvc.settings.notifyAbandonedTyping.value = val;
+                  await SettingsSvc.settings.saveOneAsync('notifyAbandonedTyping');
+                },
+                initialVal: SettingsSvc.settings.notifyAbandonedTyping.value,
+                title: "Notify for Typing Without Sending",
+                subtitle: "When someone types in a chat and then sends nothing. Needs the beta server with "
+                    "\"Track Typing Without Sending\" on, and the Private API",
+                backgroundColor: tileColor,
+                isThreeLine: true,
+              ),
+              const SettingsDivider(padding: EdgeInsets.only(left: 16.0)),
+              SettingsSwitch(
                 title: "Text Detection",
                 subtitle: "Mute all chats except when your choice of text is found in a message",
                 initialVal: SettingsSvc.settings.globalTextDetection.value.isNotEmpty,
