@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:bluebubbles/app/state/chat_state_scope.dart';
 import 'package:bluebubbles/app/state/message_state_scope.dart';
+import 'package:bluebubbles/app/layouts/conversation_view/widgets/message/chat_event/unsent_attachments.dart';
 import 'package:bluebubbles/database/models.dart';
 import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/services/services.dart';
@@ -45,23 +46,64 @@ class ChatEvent extends StatelessWidget {
                   DateFormat("MMMM d, yyyy h:mm:ss a").format(DateTime.fromMillisecondsSinceEpoch(map["dateEdited"]));
             }
             String str = encoder.convert(map);
+            final unsent =
+                part.isUnsent ? message.unsentTextForPart(part.part, fullyUnsent: state.isFullyUnsent) : null;
+            final unsentAttachments = part.isUnsent
+                ? message.unsentAttachmentsForPart(part.part, fullyUnsent: state.isFullyUnsent)
+                : const <UnsentAttachment>[];
+            final hasUnsent = unsent != null || unsentAttachments.isNotEmpty;
+            final keptByServer = message.unsentContent?.fromServer ?? false;
             showBBDialog(
               context: context,
               title: "Message Info",
               content: SizedBox(
                 width: NavigationSvc.width(context) * 3 / 5,
-                height: context.height * 1 / 4,
-                child: Container(
-                  padding: const EdgeInsets.all(10.0),
-                  decoration: BoxDecoration(
-                      color: context.theme.colorScheme.surface,
-                      borderRadius: const BorderRadius.all(Radius.circular(10))),
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      str,
-                      style: context.theme.textTheme.bodyLarge,
+                height: context.height * (unsentAttachments.isNotEmpty ? 3 / 5 : hasUnsent ? 2 / 5 : 1 / 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // What the unsent part said and had, ahead of the raw data, when a copy of it was kept
+                    if (hasUnsent) ...[
+                      Text("Unsent message", style: context.theme.textTheme.labelLarge),
+                      const SizedBox(height: 6),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxHeight: context.height * (unsentAttachments.isNotEmpty ? 1 / 3 : 1 / 6)),
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (unsent != null) SelectableText(unsent, style: context.theme.textTheme.bodyLarge),
+                              if (unsentAttachments.isNotEmpty && message.guid != null)
+                                UnsentAttachments(messageGuid: message.guid!, attachments: unsentAttachments),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        keptByServer ? "Kept by the server" : "Kept on this device",
+                        style: context.theme.textTheme.bodySmall!
+                            .copyWith(color: context.theme.colorScheme.outline),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    Expanded(
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10.0),
+                        decoration: BoxDecoration(
+                            color: context.theme.colorScheme.surface,
+                            borderRadius: const BorderRadius.all(Radius.circular(10))),
+                        child: SingleChildScrollView(
+                          child: SelectableText(
+                            str,
+                            style: context.theme.textTheme.bodyLarge,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
               actions: [

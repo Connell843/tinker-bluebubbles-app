@@ -501,6 +501,24 @@ class MessageApi {
     });
   }
 
+  /// The file the server kept of an attachment of an unsent message ([UnsentAttachment.saved]), as bytes. Needs a
+  /// BlueBubbles Server with "Keep Copies of Unsent Messages" on; 404 when it didn't keep this one.
+  Future<Response> unsentAttachment(String messageGuid, String attachmentGuid, {CancelToken? cancelToken}) async {
+    return _svc.runApiGuarded(() async {
+      final response = await _svc.dio.get(
+        "${_svc.apiRoot}/message/${Uri.encodeComponent(messageGuid)}/unsent/${Uri.encodeComponent(attachmentGuid)}",
+        queryParameters: _svc.buildQueryParams(),
+        options: Options(
+          responseType: ResponseType.bytes,
+          receiveTimeout: _svc.dio.options.receiveTimeout! * 12,
+          headers: _svc.headers,
+        ),
+        cancelToken: cancelToken,
+      );
+      return _svc.returnSuccessOrError(response);
+    });
+  }
+
   /// Create a scheduled message
   Future<Response> createScheduled(
     String chatGuid,
